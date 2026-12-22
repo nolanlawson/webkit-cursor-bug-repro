@@ -1,0 +1,41 @@
+<!DOCTYPE html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8">
+    <title>WebKit cursor repro</title>
+  </head>
+  <body>
+    <pre id=display></pre>
+    <script>
+const req = indexedDB.open('' + Math.random())
+
+req.onupgradeneeded = () => {
+  const store = req.result.createObjectStore('a', { keyPath: 'id' })
+  store.createIndex('k', 'k')
+  store.add({ id: 1, k: 'x' })
+  store.add({ id: 2, k: 'x' })
+  store.add({ id: 3, k: 'y' })
+}
+
+req.onsuccess = () => {
+  const db = req.result
+  const store = db.transaction('a', 'readwrite').objectStore('a')
+  const seen = []
+
+  store.index('k').openCursor().onsuccess = (e) => {
+    const cursor = e.target.result
+    if (cursor) {
+      seen.push({ primaryKey: cursor.primaryKey, key: cursor.key })
+      if (seen.length === 1) {
+        cursor.update(cursor.value)
+      }
+      cursor.continue()
+    } else {
+      display.innerHTML = 'seen:\n\n' + JSON.stringify(seen, null, 2)
+    }
+  }
+}
+    </script>
+  </body>
+</html>
+
